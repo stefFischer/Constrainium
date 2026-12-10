@@ -80,6 +80,7 @@ public class TraceAbstractorTest {
 
         assertThat(result.getName()).isEqualTo("POST /products");
         assertThat(result.getKind()).isEqualTo("SERVER");
+        assertThat(result.getTiming()).isEqualTo(root.getTiming());
     }
 
     @Test
@@ -102,6 +103,7 @@ public class TraceAbstractorTest {
         assertThat(result).isNotNull();
         assertThat(result.getName()).isEqualTo("some-internal-op");
         assertThat(result.getKind()).isEqualTo("INTERNAL");
+        assertThat(result.getTiming()).isNull();
     }
 
     // -------------------------------------------------------------------------
@@ -181,6 +183,7 @@ public class TraceAbstractorTest {
         assertThat(result.getChildren()).hasSize(1);
         assertThat(result.getChildren().getFirst().getName())
                 .isEqualTo("INSERT productdb.product");
+        assertThat(result.getChildren().getFirst().getTiming()).isEqualTo(jdbc.getTiming());
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,7 +55,8 @@ public class OtelResourceSpansParserTest {
                 null,  // kind
                 "test-scope", // tracer
                 123456789,
-                123457789
+                123457789,
+                TimeUnit.NANOSECONDS
         );
 
         assertThat(spans.getFirst())
@@ -113,9 +115,9 @@ public class OtelResourceSpansParserTest {
 
         assertEquals(3, spans.size());
 
-        Span root = new Span("root", "1", "1", null, null, "test-scope", 1000, 4000);
-        Span child1 = new Span("child-1", "2", "1", "1", null, "test-scope", 1500, 2000);
-        Span child2 = new Span("child-2", "3", "1", "1", null, "test-scope", 2000, 2700);
+        Span root = new Span("root", "1", "1", null, null, "test-scope", 1000, 4000, TimeUnit.NANOSECONDS);
+        Span child1 = new Span("child-1", "2", "1", "1", null, "test-scope", 1500, 2000, TimeUnit.NANOSECONDS);
+        Span child2 = new Span("child-2", "3", "1", "1", null, "test-scope", 2000, 2700, TimeUnit.NANOSECONDS);
 
         assertThat(spans)
                 .usingRecursiveFieldByFieldElementComparator()

@@ -3,6 +3,7 @@ package at.sfischer.traces.otel;
 import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class Span extends TraceNode<Span> {
 
@@ -13,8 +14,7 @@ public class Span extends TraceNode<Span> {
 
     private final String tracer;
 
-    private final long start;
-    private final long end;
+    private final SpanTiming timing;
 
     // events
     private final List<Event> events;
@@ -22,13 +22,17 @@ public class Span extends TraceNode<Span> {
     // links
 
     public Span(String name, String spanId, String traceId, String parentSpanId, String kind, String tracer, long start, long end) {
+        this(name, spanId, traceId, parentSpanId, kind, tracer, start, end, null);
+    }
+
+    public Span(String name, String spanId, String traceId, String parentSpanId, String kind, String tracer,
+                long start, long end, TimeUnit unit) {
         super(name, kind);
         this.spanId = spanId;
         this.traceId = traceId;
         this.parentSpanId = parentSpanId;
         this.tracer = tracer;
-        this.start = start;
-        this.end = end;
+        this.timing = new SpanTiming(start, end, unit);
 
         this.events = new LinkedList<>();
     }
@@ -62,11 +66,15 @@ public class Span extends TraceNode<Span> {
     }
 
     public long getStart() {
-        return start;
+        return timing.start();
     }
 
     public long getEnd() {
-        return end;
+        return timing.end();
+    }
+
+    public SpanTiming getTiming() {
+        return timing;
     }
 
     public void sortChildrenByTime(){
@@ -76,7 +84,7 @@ public class Span extends TraceNode<Span> {
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder(start + "");
+        StringBuilder sb = new StringBuilder(getStart() + "");
         sb.append(" ");
         sb.append(spanId);
         sb.append(": ");

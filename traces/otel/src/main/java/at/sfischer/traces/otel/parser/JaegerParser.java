@@ -15,6 +15,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class JaegerParser implements TraceParser {
 
@@ -102,7 +103,8 @@ public class JaegerParser implements TraceParser {
                                     }
                                 }
 
-                                Span span = new Span(name, spanId, traceId, parentSpanId, kind, tracer, startTime, startTime + duration);
+                                Span span = new Span(name, spanId, traceId, parentSpanId, kind, tracer,
+                                        startTime, startTime + duration, TimeUnit.MICROSECONDS);
                                 span.putAttributes(attributes);
                                 spans.add(span);
                             }
