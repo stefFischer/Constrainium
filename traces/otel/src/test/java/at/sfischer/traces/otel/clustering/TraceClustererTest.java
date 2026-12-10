@@ -1,15 +1,20 @@
 package at.sfischer.traces.otel.clustering;
 
 import at.sfischer.constraints.data.DataObject;
+import at.sfischer.traces.otel.Span;
 import at.sfischer.traces.otel.abstraction.AbstractSpan;
+import at.sfischer.traces.otel.abstraction.SpanAbstractor;
+import at.sfischer.traces.otel.abstraction.TraceAbstractor;
 import at.sfischer.traces.otel.dataextraction.SpanData;
 import at.sfischer.traces.otel.differ.AndSpanComparator;
 import at.sfischer.traces.otel.differ.AttributesSpanComparator;
 import at.sfischer.traces.otel.differ.NameAndKindSpanComparator;
 import at.sfischer.traces.otel.differ.SpanComparator;
+import at.sfischer.traces.otel.matching.SpanMatch;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -207,6 +212,36 @@ public class TraceClustererTest {
         assertThat(state.getChildren()).allSatisfy(child ->
                 assertThat(child.getSpanData()).hasSize(2)
         );
+    }
+
+    @Test
+    void clusterAccumulatesStartOffsetsFromEachRootAndSpanDurations() {
+        var clusterer = clusterer();
+        ClusteredAbstractSpan root = clusterer.add(timedTrace(1_000, 30, 15, TimeUnit.MICROSECONDS)).getState();
+        clusterer.add(timedTrace(2_000_000, 80_000, 40_000, TimeUnit.NANOSECONDS));
+        clusterer.add(timedTrace(3_000, 50, 10, null));
+
+        assertThat(clusterer.getClusters()).hasSize(1);
+        assertThat(root.getRelativeTimings()).containsExactly(
+                new RelativeTiming(0, 45_000), new RelativeTiming(0, 120_000));
+        ClusteredAbstractSpan nested = root.getChildren().getFirst().getChildren().getFirst();
+        assertThat(nested.getRelativeTimings()).containsExactly(
+                new RelativeTiming(30_000, 15_000), new RelativeTiming(80_000, 40_000));
+    }
+
+    private AbstractSpan timedTrace(long start, long offset, long duration, TimeUnit unit) {
+        long end = start + offset + duration;
+        Span root = new Span("root", "root", "trace", null, "SERVER", null, start, end, unit);
+        Span child = new Span("child", "child", "trace", "root", "SERVER", null, start + offset / 2, end, unit);
+        child.addChild(new Span("nested", "nested", "trace", "child", "SERVER", null, start + offset, end, unit));
+        root.addChild(child);
+
+        return new TraceAbstractor(new SpanAbstractor(SpanMatch.kind("SERVER")) {
+            @Override
+            public AbstractSpan abstractSpan(Span span) {
+                return new AbstractSpan(span.getName(), span.getKind());
+            }
+        }).abstractTrace(root);
     }
 
     @Test
