@@ -4,20 +4,27 @@ import at.sfischer.constraints.data.DataObject;
 import at.sfischer.constraints.data.DataSchemaEntry;
 import at.sfischer.constraints.data.SimpleDataSchema;
 import at.sfischer.constraints.data.model.AsynchronousCallEdge;
+import at.sfischer.constraints.data.model.CallTiming;
 import at.sfischer.constraints.data.model.Graph;
 import at.sfischer.constraints.data.model.DataFlow;
 import at.sfischer.constraints.data.model.Edge;
 import at.sfischer.constraints.data.model.GraphNode;
+import at.sfischer.traces.otel.Span;
 import at.sfischer.traces.otel.abstraction.AbstractSpan;
+import at.sfischer.traces.otel.abstraction.SpanAbstractor;
+import at.sfischer.traces.otel.abstraction.TraceAbstractor;
 import at.sfischer.traces.otel.clustering.ClusteredAbstractSpan;
 import at.sfischer.traces.otel.dataextraction.SpanData;
 import at.sfischer.traces.otel.graph.CallGraphBuilder;
 import at.sfischer.traces.otel.graph.DispatchingSpanFragmentBuilder;
+import at.sfischer.traces.otel.matching.SpanMatch;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -26,6 +33,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KafkaSpanFragmentBuilderTest {
+
+    @Test
+    void recordsConsumerTimingOnTheTopicToServiceEdge() {
+        Span parent = new Span("kafka.consume", "parent", "trace", null, "consumer", null,
+                1_000_000, 1_351_766, TimeUnit.MICROSECONDS);
+        parent.getAttributes().put("service.name", "order-service");
+        parent.getAttributes().put("messaging.destination.name", "checkout.orders");
+        Span child = new Span("order.created process", "child", "trace", "parent", "consumer", null,
+                1_106_393, 1_106_464, TimeUnit.MICROSECONDS);
+        child.getAttributes().put("service.name", "invoice-service");
+        child.getAttributes().put("messaging.destination.name", "order.created");
+        parent.addChild(child);
+
+        TraceAbstractor abstractor = new TraceAbstractor(new SpanAbstractor(SpanMatch.kind("consumer")) {
+            @Override
+            public AbstractSpan abstractSpan(Span span) {
+                AbstractSpan result = new AbstractSpan(span.getName(), span.getKind());
+                transferAttributes(span, result, "service.name", "messaging.destination.name");
+                result.getAttributes().put("messaging.system", "kafka");
+                return result;
+            }
+        });
+        CallGraphBuilder builder = new CallGraphBuilder(
+                new DispatchingSpanFragmentBuilder(new TraceonSpanFragmentBuilders.Kafka()));
+        Graph graph = builder.build(new ClusteredAbstractSpan(abstractor.abstractTrace(parent)));
+        String traceId = graph.getTraceIds().iterator().next();
+
+        assertEquals(Map.of(traceId, List.of(new CallTiming(106_393_000, 71_000))),
+                findEdge(graph, "order.created", "invoice-service").getTimingsByTraceId());
+        assertTrue(findEdge(graph, "order-service", "order.created").getTimingsByTraceId().isEmpty());
+    }
 
     @Test
     void infersMessageFieldsAcrossTheTopicIntoALeafConsumer() {

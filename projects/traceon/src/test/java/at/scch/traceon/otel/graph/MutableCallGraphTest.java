@@ -4,21 +4,29 @@ import at.sfischer.constraints.data.DataObject;
 import at.sfischer.constraints.data.DataSchemaEntry;
 import at.sfischer.constraints.data.SimpleDataSchema;
 import at.sfischer.constraints.data.model.CallEdge;
+import at.sfischer.constraints.data.model.CallTiming;
 import at.sfischer.constraints.data.model.DataFlow;
 import at.sfischer.constraints.data.model.Graph;
 import at.sfischer.constraints.data.model.GraphNode;
 import at.sfischer.constraints.data.model.SynchronousCallEdge;
 import at.sfischer.constraints.data.model.utils.GraphJsonExporter;
 import at.sfischer.constraints.model.TypeEnum;
+import at.sfischer.traces.otel.Span;
 import at.sfischer.traces.otel.abstraction.AbstractSpan;
+import at.sfischer.traces.otel.abstraction.SpanAbstractor;
+import at.sfischer.traces.otel.abstraction.TraceAbstractor;
 import at.sfischer.traces.otel.clustering.ClusteredAbstractSpan;
 import at.sfischer.traces.otel.dataextraction.SpanData;
 import at.sfischer.traces.otel.graph.CallGraphBuilder;
 import at.sfischer.traces.otel.graph.DispatchingSpanFragmentBuilder;
+import at.sfischer.traces.otel.matching.SpanMatch;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -199,6 +207,79 @@ class MutableCallGraphTest {
         assertMapping(edge, edge, edge.getSchema().findDataSchemaEntry("output.nextKey"),
                 edge.getSchema().findDataSchemaEntry("input.key"));
         assertTrue(edge.getDataByTrace().isEmpty());
+    }
+
+    @Test
+    void clusterRunsShareOneTraceIdForFlowsAndTimingsAfterFinalization() throws Exception {
+        ClusteredAbstractSpan cluster = new ClusteredAbstractSpan(timedCheckout(1_000, TimeUnit.MICROSECONDS));
+        cluster.addSpan(timedCheckout(2_000, null));
+        Graph graph = builder().buildMutable(cluster);
+        CallEdge checkout = (CallEdge) node(graph, "gateway").getOutgoing().getFirst();
+        GraphNode checkoutService = node(graph, "checkout");
+        CallEdge checkoutProcessing = (CallEdge) checkoutService.getIncoming().getFirst();
+        CallEdge inventory = (CallEdge) checkoutService.getOutgoing().getFirst();
+
+        graph.finalizeGraph();
+
+        assertEquals(1, graph.getTraceIds().size());
+        String traceId = graph.getTraceIds().iterator().next();
+        assertEquals(Map.of(traceId, List.of(new CallTiming(20_000, 130_000), new CallTiming(20_000, 130_000))),
+                checkout.getTimingsByTraceId());
+        assertEquals(Map.of(traceId, List.of(new CallTiming(20_000, 30_000),
+                new CallTiming(80_000, 10_000), new CallTiming(80_000, 10_000))), inventory.getTimingsByTraceId());
+        assertThrows(IllegalStateException.class, () -> inventory.addTiming(traceId, new CallTiming(0, 0)));
+
+        var flows = checkoutProcessing.getDataFlowsTo(inventory);
+        assertEquals(Set.of(traceId), flows.stream().map(DataFlow::getTraceId).collect(Collectors.toSet()));
+        assertEquals(Set.of("0:0", "1:1", "0:2", "1:3"), flows.stream()
+                .map(flow -> flow.getSourceRow() + ":" + flow.getTargetRow()).collect(Collectors.toSet()));
+        assertMapping(checkoutProcessing, inventory, checkoutProcessing.getSchema().findDataSchemaEntry("input.id"),
+                inventory.getSchema().findDataSchemaEntry("input.id"));
+
+        var exportedEdges = new ObjectMapper().readTree(GraphJsonExporter.export(graph)).path("edges");
+        for (var edge : exportedEdges) {
+            if (edge.path("from").asText().equals(inventory.getFrom().getId())) {
+                var timings = edge.path("timingsByTraceId");
+                assertEquals(1, timings.size());
+                assertEquals(3, timings.path(traceId).size());
+                assertEquals(80_000, timings.path(traceId).path(2).path("delayFromCallerStartNanos").asLong());
+                assertEquals(10_000, timings.path(traceId).path(2).path("durationNanos").asLong());
+                return;
+            }
+        }
+
+        fail("Inventory edge missing from graph export");
+    }
+
+    private static AbstractSpan timedCheckout(long start, TimeUnit firstInventoryUnit) {
+        Span gateway = timedHttp("gateway", "server", "gateway", "/gateway", start, start + 200, TimeUnit.MICROSECONDS);
+        Span client = timedHttp("client", "client", "gateway", "/checkout", start + 20, start + 150, TimeUnit.MICROSECONDS);
+        Span checkout = timedHttp("checkout", "server", "checkout", "/checkout", start + 30, start + 140, TimeUnit.MICROSECONDS);
+        gateway.addChild(client);
+        client.addChild(checkout);
+        checkout.addChild(timedHttp("inventory-first", "client", "checkout", "/inventory",
+                start + 50, start + 80, firstInventoryUnit));
+        checkout.addChild(timedHttp("inventory-second", "client", "checkout", "/inventory",
+                start + 110, start + 120, TimeUnit.MICROSECONDS));
+
+        return new TraceAbstractor(new SpanAbstractor(SpanMatch.attributeExists("service.name")) {
+            @Override
+            public AbstractSpan abstractSpan(Span span) {
+                AbstractSpan result = new AbstractSpan(span.getName(), span.getKind());
+                result.putAttributes(span.getAttributes());
+                result.setSpanData(new SpanData(DataObject.parseData("{id:" + start + "}"), null));
+                return result;
+            }
+        }).abstractTrace(gateway);
+    }
+
+    private static Span timedHttp(String id, String kind, String service, String route,
+                                  long start, long end, TimeUnit unit) {
+        Span span = new Span("GET " + route, id, "trace", null, kind, null, start, end, unit);
+        span.getAttributes().put("service.name", service);
+        span.getAttributes().put("http.request.method", "GET");
+        span.getAttributes().put("http.route", route);
+        return span;
     }
 
     private static AbstractSpan checkout(String first, String second) {

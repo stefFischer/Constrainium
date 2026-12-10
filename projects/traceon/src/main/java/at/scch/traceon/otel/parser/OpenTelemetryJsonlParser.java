@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class OpenTelemetryJsonlParser implements TraceParser {
 
@@ -132,7 +133,8 @@ public class OpenTelemetryJsonlParser implements TraceParser {
                         kind,
                         tracer,
                         startTime,
-                        startTime + duration
+                        startTime + duration,
+                        TimeUnit.MICROSECONDS
                 );
 
                 span.putAttributes(attributes);

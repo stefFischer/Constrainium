@@ -17,6 +17,20 @@ public final class TraceonSpanFragmentBuilders {
 
     private abstract static class SynchronousBuilder implements MatchingSpanFragmentBuilder {
         @Override
+        public List<CallEdge> timedEdges(GraphFragment parent, ClusteredAbstractSpan parentSpan,
+                                         GraphFragment child, ClusteredAbstractSpan childSpan,
+                                         List<CallEdge> connectingEdges) {
+            String parentService = parentSpan.getAttribute("service.name");
+            String callingService = childSpan.getAttribute("service.name");
+            if (parentService != null && callingService != null && !parentService.equals(callingService)) {
+                // A missing receiver span can leave a parent from a different service.
+                return List.of();
+            }
+
+            return MatchingSpanFragmentBuilder.super.timedEdges(parent, parentSpan, child, childSpan, connectingEdges);
+        }
+
+        @Override
         public List<CallEdge> connectFragments(GraphFragment parent, ClusteredAbstractSpan parentSpan, GraphFragment child, ClusteredAbstractSpan childSpan, Graph graph) {
             if(parent.exitNode().equals(child.entryNode())){
                 return List.of();
@@ -43,6 +57,14 @@ public final class TraceonSpanFragmentBuilders {
         public TraceNodeMatch<ClusteredAbstractSpan> match() {
             return new KindMatch<ClusteredAbstractSpan>("server")
                     .and(new AttributeExistsMatch<>("http.request.method"));
+        }
+
+        @Override
+        public List<CallEdge> timedEdges(GraphFragment parent, ClusteredAbstractSpan parentSpan,
+                                         GraphFragment child, ClusteredAbstractSpan childSpan,
+                                         List<CallEdge> connectingEdges) {
+            // The outgoing HTTP call is measured by its client span.
+            return List.of();
         }
 
         @Override
@@ -152,6 +174,21 @@ public final class TraceonSpanFragmentBuilders {
         @Override
         public TraceNodeMatch<ClusteredAbstractSpan> match() {
             return new AttributeMatch<>("messaging.system", "kafka");
+        }
+
+        @Override
+        public List<CallEdge> timedEdges(GraphFragment parent, ClusteredAbstractSpan parentSpan,
+                                         GraphFragment child, ClusteredAbstractSpan childSpan,
+                                         List<CallEdge> connectingEdges) {
+            if ("consumer".equalsIgnoreCase(childSpan.getKind())) {
+                return child.internalEdges();
+            }
+
+            if (!"producer".equalsIgnoreCase(childSpan.getKind())) {
+                return List.of();
+            }
+
+            return child.internalEdges().stream().filter(edge -> edge.getFrom() == parent.exitNode()).toList();
         }
 
         @Override

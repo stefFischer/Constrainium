@@ -12,6 +12,7 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -46,6 +47,8 @@ class OpenTelemetryJsonlParserTest {
         assertNull(root.getParentSpanId());
         assertEquals(1794222692715097L, root.getStart());
         assertEquals(1794222692726452L, root.getEnd());
+        assertEquals(TimeUnit.MICROSECONDS, root.getTiming().unit());
+        assertEquals(11355L, root.getTiming().duration().orElseThrow());
         assertEquals("child", child.getSpanId());
         assertEquals("root", child.getParentSpanId());
         assertEquals(1794222692715143L, child.getEnd());
