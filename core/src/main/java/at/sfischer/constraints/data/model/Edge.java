@@ -1,5 +1,9 @@
 package at.sfischer.constraints.data.model;
 
+import at.sfischer.constraints.data.TypePromotionPolicy;
+
+import java.util.List;
+
 public abstract class Edge {
     private final GraphNode from;
     private final GraphNode to;
@@ -32,6 +36,15 @@ public abstract class Edge {
 
     void freeze() {
         frozen = true;
+    }
+
+    /** Optional operation identity within edges of the same type and endpoints. */
+    protected Object mergeIdentity() {
+        return null;
+    }
+
+    protected Edge merge(GraphNode from, GraphNode to, List<Edge> originals, TypePromotionPolicy policy) {
+        throw new IllegalArgumentException("Unsupported edge type for graph merge: " + getClass().getName());
     }
 
     @Override

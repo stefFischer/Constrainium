@@ -21,6 +21,17 @@ public class DatabaseQueryEdge extends SynchronousCallEdge {
         return query;
     }
 
+    @Override
+    protected Object mergeIdentity() {
+        return query;
+    }
+
+    @Override
+    protected SynchronousCallEdge createMergedEdge(GraphNode from, GraphNode to,
+                                                   InOutputDataSchema<SimpleDataSchema> mergedSchema) {
+        return new DatabaseQueryEdge(from, to, mergedSchema, query);
+    }
+
     public static DatabaseQueryEdge findQueryEdge(GraphNode from, String query){
         return findQueryEdge(from, null, query);
     }

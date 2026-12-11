@@ -30,6 +30,13 @@ public class AsynchronousCallEdge extends CallEdge {
     }
 
     @Override
+    protected Edge merge(GraphNode from, GraphNode to, List<Edge> originals, TypePromotionPolicy policy) {
+        List<SimpleDataSchema> schemas = originals.stream().map(AsynchronousCallEdge.class::cast)
+                .map(AsynchronousCallEdge::getSchema).toList();
+        return new AsynchronousCallEdge(from, to, mergeSchemas(schemas, policy));
+    }
+
+    @Override
     protected void deriveSchema(TypePromotionPolicy policy) {
         checkMutable();
         if (hasData()) {

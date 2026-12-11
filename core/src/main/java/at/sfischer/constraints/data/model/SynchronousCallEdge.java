@@ -31,6 +31,29 @@ public class SynchronousCallEdge extends CallEdge {
     }
 
     @Override
+    protected Edge merge(GraphNode from, GraphNode to, List<Edge> originals, TypePromotionPolicy policy) {
+        List<InOutputDataSchema<SimpleDataSchema>> schemas = originals.stream().map(SynchronousCallEdge.class::cast)
+                .map(SynchronousCallEdge::getSchema).toList();
+        String inputPrefix = schema.getInputPrefix();
+        String outputPrefix = schema.getOutputPrefix();
+        for (var candidate : schemas) {
+            if (!inputPrefix.equals(candidate.getInputPrefix()) || !outputPrefix.equals(candidate.getOutputPrefix())) {
+                throw new IllegalArgumentException("Cannot merge different input/output prefixes on edge " + this);
+            }
+        }
+        var merged = new InOutputDataSchema<>(
+                mergeSchemas(schemas.stream().map(InOutputDataSchema::getInputSchema).toList(), policy),
+                mergeSchemas(schemas.stream().map(InOutputDataSchema::getOutputSchema).toList(), policy),
+                inputPrefix, outputPrefix);
+        return createMergedEdge(from, to, merged);
+    }
+
+    protected SynchronousCallEdge createMergedEdge(GraphNode from, GraphNode to,
+                                                   InOutputDataSchema<SimpleDataSchema> mergedSchema) {
+        return new SynchronousCallEdge(from, to, mergedSchema);
+    }
+
+    @Override
     protected void deriveSchema(TypePromotionPolicy policy) {
         checkMutable();
         if (hasData()) {
