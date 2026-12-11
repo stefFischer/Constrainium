@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -23,9 +24,23 @@ public abstract class CallEdge extends Edge {
 
     private final List<DataFlow> dataFlows = new ArrayList<>();
     private final Map<String, InOutputDataCollection> dataByTrace = new LinkedHashMap<>();
+    private final Map<String, List<CallTiming>> timingsByTraceId = new LinkedHashMap<>();
 
     public CallEdge(GraphNode from, GraphNode to) {
         super(from, to);
+    }
+
+    public void addTiming(String traceId, CallTiming timing) {
+        checkMutable();
+        Objects.requireNonNull(traceId, "traceId");
+        Objects.requireNonNull(timing, "timing");
+        timingsByTraceId.computeIfAbsent(traceId, ignored -> new ArrayList<>()).add(timing);
+    }
+
+    public Map<String, List<CallTiming>> getTimingsByTraceId() {
+        Map<String, List<CallTiming>> snapshot = new LinkedHashMap<>();
+        timingsByTraceId.forEach((traceId, timings) -> snapshot.put(traceId, List.copyOf(timings)));
+        return Collections.unmodifiableMap(snapshot);
     }
 
     public List<DataFlow> getDataFlows() {
@@ -82,7 +97,9 @@ public abstract class CallEdge extends Edge {
     }
 
     public Set<String> getTraceIds() {
-        return Set.copyOf(dataByTrace.keySet());
+        Set<String> traceIds = new LinkedHashSet<>(dataByTrace.keySet());
+        traceIds.addAll(timingsByTraceId.keySet());
+        return Collections.unmodifiableSet(traceIds);
     }
 
     private static void appendCopy(InOutputDataCollection source, InOutputDataCollection target) {

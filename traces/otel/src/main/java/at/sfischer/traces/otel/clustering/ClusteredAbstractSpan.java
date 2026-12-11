@@ -10,14 +10,14 @@ import at.sfischer.traces.otel.dataextraction.SpanData;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
 
 public class ClusteredAbstractSpan extends TraceNode<ClusteredAbstractSpan> {
 
     private final List<SpanData> spanData;
-    private final List<RelativeTiming> relativeTimings = new ArrayList<>();
+    private final List<Optional<RelativeTiming>> relativeTimings = new ArrayList<>();
 
     public ClusteredAbstractSpan(AbstractSpan baseSpan) {
         this(baseSpan, baseSpan.getTiming());
@@ -27,7 +27,7 @@ public class ClusteredAbstractSpan extends TraceNode<ClusteredAbstractSpan> {
         super(baseSpan.getName(), baseSpan.getKind());
         this.spanData = new LinkedList<>();
         this.spanData.add(baseSpan.getSpanData());
-        addTiming(baseSpan.getTiming(), rootTiming);
+        relativeTimings.add(relativeTiming(baseSpan.getTiming(), rootTiming));
         putAttributes(baseSpan.getAttributes().clone());
 
         for (AbstractSpan child : baseSpan.getChildren()) {
@@ -55,7 +55,7 @@ public class ClusteredAbstractSpan extends TraceNode<ClusteredAbstractSpan> {
     private void addSpan(AbstractSpan baseSpan, SpanTiming rootTiming) {
         // Missing captures still occupy their original execution slot.
         this.spanData.add(baseSpan.getSpanData());
-        addTiming(baseSpan.getTiming(), rootTiming);
+        relativeTimings.add(relativeTiming(baseSpan.getTiming(), rootTiming));
         List<ClusteredAbstractSpan> clusteredChildren = getChildren();
         List<AbstractSpan> sourceChildren = baseSpan.getChildren();
         for (int i = 0; i < clusteredChildren.size(); i++) {
@@ -63,13 +63,13 @@ public class ClusteredAbstractSpan extends TraceNode<ClusteredAbstractSpan> {
         }
     }
 
-    private void addTiming(SpanTiming timing, SpanTiming rootTiming) {
+    private static Optional<RelativeTiming> relativeTiming(SpanTiming timing, SpanTiming rootTiming) {
         if (timing == null || rootTiming == null || timing.unit() == null || rootTiming.unit() == null) {
-            return;
+            return Optional.empty();
         }
         var duration = timing.duration();
         if (duration.isEmpty()) {
-            return;
+            return Optional.empty();
         }
 
         try {
@@ -77,15 +77,20 @@ public class ClusteredAbstractSpan extends TraceNode<ClusteredAbstractSpan> {
             Duration rootStart = Duration.of(rootTiming.start(), rootTiming.unit().toChronoUnit());
             long startOffsetNanos = spanStart.minus(rootStart).toNanos();
             long durationNanos = Math.multiplyExact(duration.getAsLong(), timing.unit().toNanos(1));
-            relativeTimings.add(new RelativeTiming(startOffsetNanos, durationNanos));
+            return Optional.of(new RelativeTiming(startOffsetNanos, durationNanos));
         } catch (ArithmeticException overflow) {
-            // Skip timings that cannot be represented in nanoseconds.
+            return Optional.empty();
         }
     }
 
     /** Relative timings in the order they were observed. */
     public List<RelativeTiming> getRelativeTimings() {
-        return Collections.unmodifiableList(relativeTimings);
+        return relativeTimings.stream().flatMap(Optional::stream).toList();
+    }
+
+    /** Timing for the execution at the given span data position. */
+    public Optional<RelativeTiming> getRelativeTiming(int position) {
+        return relativeTimings.get(position);
     }
 
     public List<SpanData> getSpanData() {

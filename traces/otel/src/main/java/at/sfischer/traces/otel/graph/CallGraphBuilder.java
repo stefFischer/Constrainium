@@ -2,17 +2,20 @@ package at.sfischer.traces.otel.graph;
 
 import at.sfischer.constraints.data.TypePromotionPolicy;
 import at.sfischer.constraints.data.model.CallEdge;
+import at.sfischer.constraints.data.model.CallTiming;
 import at.sfischer.constraints.data.model.Edge;
 import at.sfischer.constraints.data.model.Graph;
 import at.sfischer.constraints.data.model.CallRelation;
 import at.sfischer.traces.otel.dataextraction.SpanData;
 import at.sfischer.traces.otel.clustering.ClusteredAbstractSpan;
+import at.sfischer.traces.otel.clustering.RelativeTiming;
 
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 
 public class CallGraphBuilder {
@@ -34,12 +37,8 @@ public class CallGraphBuilder {
     }
 
     public Graph buildMutable(ClusteredAbstractSpan root) {
-        List<String> traceIds = new ArrayList<>();
-        for (int index = 0; index < root.getSpanData().size(); index++) {
-            traceIds.add(UUID.randomUUID().toString());
-        }
-
-        return buildMutable(root, traceIds);
+        String traceId = UUID.randomUUID().toString();
+        return buildMutable(root, Collections.nCopies(root.getSpanData().size(), traceId));
     }
 
     /** Caller-provided IDs preserve execution or situation boundaries for later graph composition. */
@@ -85,6 +84,8 @@ public class CallGraphBuilder {
                     graph
             );
             recordData(childSpan, edges, traceIds, dataRows);
+            recordTimings(parentSpan, childSpan,
+                    fragmentBuilder.timedEdges(parentFragment, parentSpan, childFragment, childSpan, edges), traceIds);
 
             relateCalls(parentSpan, parentFragment, childSpan, childFragment, edges, fragmentMap, graph, traceIds, dataRows);
 
@@ -97,6 +98,32 @@ public class CallGraphBuilder {
     // -------------------------------------------------------------------------
     // Call occurrence relationships; inference belongs to Graph.finalizeGraph.
     // -------------------------------------------------------------------------
+
+    private void recordTimings(ClusteredAbstractSpan caller, ClusteredAbstractSpan call, List<CallEdge> edges, List<String> traceIds) {
+        if (edges.isEmpty()) {
+            return;
+        }
+
+        for (int position = 0; position < traceIds.size(); position++) {
+            RelativeTiming callerTiming = caller.getRelativeTiming(position).orElse(null);
+            RelativeTiming callTiming = call.getRelativeTiming(position).orElse(null);
+            if (callerTiming == null || callTiming == null) {
+                continue;
+            }
+
+            long delay;
+            try {
+                delay = Math.subtractExact(callTiming.startOffsetNanos(), callerTiming.startOffsetNanos());
+            } catch (ArithmeticException overflow) {
+                continue;
+            }
+
+            CallTiming timing = new CallTiming(delay, callTiming.durationNanos());
+            for (CallEdge edge : edges) {
+                edge.addTiming(traceIds.get(position), timing);
+            }
+        }
+    }
 
     private void relateInternalCalls(
             ClusteredAbstractSpan childSpan,
