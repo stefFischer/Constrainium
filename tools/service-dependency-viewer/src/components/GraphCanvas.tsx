@@ -9,6 +9,7 @@ import { useFullscreen } from '../useFullscreen';
 import { useNodeStyles } from '../styles/useNodeStyles';
 import { applyNodeStyles } from '../graph/nodeStyles';
 import { NodeStyleEditor } from './NodeStyleEditor';
+import { TraceTimeline } from './TraceTimeline';
 export function GraphCanvas({ model, selection, highlight, onSelect }: { model: Model; selection: Selection; highlight: ReturnType<typeof traceFields>; onSelect: (id: string) => void }) {
   const panel = useRef<HTMLElement>(null);
   const fullscreen = useFullscreen(panel);
@@ -38,6 +39,7 @@ export function GraphCanvas({ model, selection, highlight, onSelect }: { model: 
           <span id="layout-description" className="visually-hidden" role="status">{currentLayout.description}</span>
         </div>
         <NodeStyleEditor model={model} config={nodeStyles.config} ready={nodeStyles.ready} notice={nodeStyles.notice} onSave={nodeStyles.save} onReset={nodeStyles.reset}/>
+        <TraceTimeline model={model} selectedEdge={selection.edge} onSelect={onSelect}/>
         <div className="viewport-controls"><button onClick={() => zoom(1.25)} aria-label="Zoom in">+</button><button onClick={() => zoom(.8)} aria-label="Zoom out">−</button><button onClick={() => instance.current?.fit(undefined, 55)}>Fit view</button><button onClick={fullscreen.toggle} disabled={!fullscreen.supported || fullscreen.pending} aria-pressed={fullscreen.active} title={!fullscreen.supported ? 'Full screen is unavailable in this browser or embedded view' : fullscreen.active ? 'Exit full screen (Esc)' : 'View the graph in full screen'}>{fullscreen.active ? 'Exit full screen' : 'Full screen'}</button></div>
       </div>
     </div>

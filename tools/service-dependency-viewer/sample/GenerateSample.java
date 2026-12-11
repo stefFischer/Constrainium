@@ -36,8 +36,8 @@ public class GenerateSample {
         var queryId = queryInput.stringEntry("id", true);
         var rowId = queryOutput.objectArrayEntry("rows", false).dataSchema.stringEntry("id", true);
         var query = new DatabaseQueryEdge(orders, database, new InOutputDataSchema<>(queryInput, queryOutput), "SELECT id FROM orders WHERE id = ?");
-        // Parallel edge with intentionally absent schema.
-        new SynchronousCallEdge(gateway, orders, null);
+        // The parallel edge is finalized with empty request and response schemas.
+        new SynchronousCallEdge(gateway, orders);
         SimpleDataSchema eventSchema = new SimpleDataSchema();
         var eventId = eventSchema.stringEntry("id", true);
         var event = new AsynchronousCallEdge(orders, events, eventSchema);
@@ -50,12 +50,30 @@ public class GenerateSample {
         flow("trace-order-001", call, event, responseId, eventId);
         // Explicit field-flow cycle, independent of service adjacency.
         flow("trace-cycle-002", event, call, eventId, responseId);
+
+        String orderTrace = "trace-order-001";
+        timing(orderTrace, call, 4, 88);
+        timing(orderTrace, stock, 8, 38);
+        timing(orderTrace, query, 18, 19);
+        timing(orderTrace, event, 76, 16);
+        timing(orderTrace, call, 6, 124);
+        timing(orderTrace, stock, 12, 60);
+        timing(orderTrace, stock, 76, 19);
+        timing(orderTrace, query, 27, 22);
+        timing("trace-cycle-002", call, 3, 32);
+        timing("trace-cycle-002", event, 19, 6);
+        g.finalizeGraph();
         GraphJsonExporter.write(g, Path.of(args[0]));
     }
+
+    private static void timing(String traceId, CallEdge edge, long delayMs, long durationMs) {
+        edge.addTiming(traceId, new CallTiming(delayMs * 1_000_000, durationMs * 1_000_000));
+    }
+
     private static void flow(String trace, CallEdge from, CallEdge to,
                              DataSchemaEntry<SimpleDataSchema> source, DataSchemaEntry<SimpleDataSchema> target) {
         DataFlow flow = new DataFlow(trace, from, to);
-        flow.getDataFlows().put(source, target);
-        from.getDataFlows().add(flow);
+        flow.addMapping(source, target);
+        from.addDataFlow(flow);
     }
 }

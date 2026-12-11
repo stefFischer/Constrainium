@@ -8,7 +8,7 @@ import { GraphCanvas } from './components/GraphCanvas';
 import { EdgeDetails } from './components/EdgeDetails';
 import { ConnectionsPanel } from './components/ConnectionsPanel';
 import { ResizableLayout } from './components/ResizableLayout';
-const empty: Model = { services: [], edges: [], fields: new Map(), connections: [] };
+const empty: Model = { entryNodes: [], services: [], edges: [], fields: new Map(), connections: [] };
 export default function App() {
   const [model, setModel] = useState<Model>(empty), [filename, setFilename] = useState('No export loaded');
   const [selection, dispatch] = useReducer(selectionReducer, initialSelection);

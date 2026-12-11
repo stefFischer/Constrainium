@@ -20,6 +20,7 @@ export interface Edge {
 }
 export interface Connection { id: string; from: string; to: string; traceId?: string | null; flowId: string }
 export interface Model {
+  entryNodes: string[];
   services: { id: string; name: string; type: string }[]; edges: Edge[];
   fields: Map<string, Field>; connections: Connection[];
 }

@@ -1,6 +1,8 @@
 {
   "format" : "constrainium-call-graph",
   "version" : 1,
+  "finalized" : true,
+  "traceIds" : [ "trace-cycle-002", "trace-order-001" ],
   "entryNodes" : [ "gateway" ],
   "nodes" : [ {
     "id" : "database",
@@ -46,6 +48,15 @@
     "to" : "database",
     "schema" : "schema-0",
     "dataFlows" : [ "flow-0" ],
+    "timingsByTraceId" : {
+      "trace-order-001" : [ {
+        "delayFromCallerStartNanos" : 18000000,
+        "durationNanos" : 19000000
+      }, {
+        "delayFromCallerStartNanos" : 27000000,
+        "durationNanos" : 22000000
+      } ]
+    },
     "query" : "SELECT id FROM orders WHERE id = ?"
   }, {
     "id" : "edge-1",
@@ -63,28 +74,63 @@
     "from" : "orders",
     "to" : "events",
     "schema" : "schema-4",
-    "dataFlows" : [ "flow-1" ]
+    "dataFlows" : [ "flow-1" ],
+    "timingsByTraceId" : {
+      "trace-order-001" : [ {
+        "delayFromCallerStartNanos" : 76000000,
+        "durationNanos" : 16000000
+      } ],
+      "trace-cycle-002" : [ {
+        "delayFromCallerStartNanos" : 19000000,
+        "durationNanos" : 6000000
+      } ]
+    }
   }, {
     "id" : "edge-4",
     "kind" : "synchronous-call",
     "from" : "gateway",
     "to" : "orders",
     "schema" : "schema-5",
-    "dataFlows" : [ "flow-2", "flow-3", "flow-4" ]
+    "dataFlows" : [ "flow-2", "flow-3", "flow-4" ],
+    "timingsByTraceId" : {
+      "trace-order-001" : [ {
+        "delayFromCallerStartNanos" : 4000000,
+        "durationNanos" : 88000000
+      }, {
+        "delayFromCallerStartNanos" : 6000000,
+        "durationNanos" : 124000000
+      } ],
+      "trace-cycle-002" : [ {
+        "delayFromCallerStartNanos" : 3000000,
+        "durationNanos" : 32000000
+      } ]
+    }
   }, {
     "id" : "edge-5",
     "kind" : "synchronous-call",
     "from" : "gateway",
     "to" : "orders",
-    "schema" : null,
+    "schema" : "schema-9",
     "dataFlows" : [ ]
   }, {
     "id" : "edge-6",
     "kind" : "synchronous-call",
     "from" : "orders",
     "to" : "inventory",
-    "schema" : "schema-9",
-    "dataFlows" : [ ]
+    "schema" : "schema-12",
+    "dataFlows" : [ ],
+    "timingsByTraceId" : {
+      "trace-order-001" : [ {
+        "delayFromCallerStartNanos" : 8000000,
+        "durationNanos" : 38000000
+      }, {
+        "delayFromCallerStartNanos" : 12000000,
+        "durationNanos" : 60000000
+      }, {
+        "delayFromCallerStartNanos" : 76000000,
+        "durationNanos" : 19000000
+      } ]
+    }
   } ],
   "schemas" : [ {
     "id" : "schema-0",
@@ -148,13 +194,31 @@
   }, {
     "id" : "schema-10",
     "kind" : "simple",
-    "entries" : [ "field-15" ],
-    "parentEntry" : "field-16"
+    "entries" : [ ],
+    "parentEntry" : "field-15"
   }, {
     "id" : "schema-11",
     "kind" : "simple",
+    "entries" : [ ],
+    "parentEntry" : "field-16"
+  }, {
+    "id" : "schema-12",
+    "kind" : "input-output",
+    "inputPrefix" : "input",
+    "outputPrefix" : "output",
+    "input" : "schema-13",
+    "output" : "schema-14",
+    "parentEntry" : null
+  }, {
+    "id" : "schema-13",
+    "kind" : "simple",
     "entries" : [ "field-17" ],
     "parentEntry" : "field-18"
+  }, {
+    "id" : "schema-14",
+    "kind" : "simple",
+    "entries" : [ "field-19" ],
+    "parentEntry" : "field-20"
   } ],
   "schemaEntries" : [ {
     "id" : "field-0",
@@ -350,18 +414,6 @@
     "potentialConstraints" : [ ]
   }, {
     "id" : "field-15",
-    "name" : "sku",
-    "qualifiedName" : "input.sku",
-    "type" : {
-      "kind" : "STRING"
-    },
-    "mandatory" : true,
-    "parentSchema" : "schema-10",
-    "nestedSchema" : null,
-    "constraints" : [ ],
-    "potentialConstraints" : [ ]
-  }, {
-    "id" : "field-16",
     "name" : "input",
     "qualifiedName" : "input",
     "type" : {
@@ -373,19 +425,7 @@
     "constraints" : [ ],
     "potentialConstraints" : [ ]
   }, {
-    "id" : "field-17",
-    "name" : "available",
-    "qualifiedName" : "output.available",
-    "type" : {
-      "kind" : "BOOLEAN"
-    },
-    "mandatory" : true,
-    "parentSchema" : "schema-11",
-    "nestedSchema" : null,
-    "constraints" : [ ],
-    "potentialConstraints" : [ ]
-  }, {
-    "id" : "field-18",
+    "id" : "field-16",
     "name" : "output",
     "qualifiedName" : "output",
     "type" : {
@@ -396,12 +436,62 @@
     "nestedSchema" : "schema-11",
     "constraints" : [ ],
     "potentialConstraints" : [ ]
+  }, {
+    "id" : "field-17",
+    "name" : "sku",
+    "qualifiedName" : "input.sku",
+    "type" : {
+      "kind" : "STRING"
+    },
+    "mandatory" : true,
+    "parentSchema" : "schema-13",
+    "nestedSchema" : null,
+    "constraints" : [ ],
+    "potentialConstraints" : [ ]
+  }, {
+    "id" : "field-18",
+    "name" : "input",
+    "qualifiedName" : "input",
+    "type" : {
+      "kind" : "COMPLEXTYPE"
+    },
+    "mandatory" : true,
+    "parentSchema" : "schema-12",
+    "nestedSchema" : "schema-13",
+    "constraints" : [ ],
+    "potentialConstraints" : [ ]
+  }, {
+    "id" : "field-19",
+    "name" : "available",
+    "qualifiedName" : "output.available",
+    "type" : {
+      "kind" : "BOOLEAN"
+    },
+    "mandatory" : true,
+    "parentSchema" : "schema-14",
+    "nestedSchema" : null,
+    "constraints" : [ ],
+    "potentialConstraints" : [ ]
+  }, {
+    "id" : "field-20",
+    "name" : "output",
+    "qualifiedName" : "output",
+    "type" : {
+      "kind" : "COMPLEXTYPE"
+    },
+    "mandatory" : true,
+    "parentSchema" : "schema-12",
+    "nestedSchema" : "schema-14",
+    "constraints" : [ ],
+    "potentialConstraints" : [ ]
   } ],
   "dataFlows" : [ {
     "id" : "flow-0",
     "traceId" : "trace-order-001",
     "from" : "edge-0",
     "to" : "edge-4",
+    "sourceRow" : null,
+    "targetRow" : null,
     "mappings" : [ {
       "from" : "field-3",
       "to" : "field-12"
@@ -411,6 +501,8 @@
     "traceId" : "trace-cycle-002",
     "from" : "edge-3",
     "to" : "edge-4",
+    "sourceRow" : null,
+    "targetRow" : null,
     "mappings" : [ {
       "from" : "field-5",
       "to" : "field-12"
@@ -420,15 +512,19 @@
     "traceId" : "trace-order-001",
     "from" : "edge-4",
     "to" : "edge-6",
+    "sourceRow" : null,
+    "targetRow" : null,
     "mappings" : [ {
       "from" : "field-10",
-      "to" : "field-15"
+      "to" : "field-17"
     } ]
   }, {
     "id" : "flow-3",
     "traceId" : "trace-order-001",
     "from" : "edge-4",
     "to" : "edge-0",
+    "sourceRow" : null,
+    "targetRow" : null,
     "mappings" : [ {
       "from" : "field-6",
       "to" : "field-0"
@@ -438,6 +534,8 @@
     "traceId" : "trace-order-001",
     "from" : "edge-4",
     "to" : "edge-3",
+    "sourceRow" : null,
+    "targetRow" : null,
     "mappings" : [ {
       "from" : "field-12",
       "to" : "field-5"

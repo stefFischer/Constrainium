@@ -32,7 +32,7 @@ Choose **Load sample** or **Open JSON** and select a UTF-8 snapshot exported wit
 GraphJsonExporter.write(graph, Path.of("graph.json"));
 ```
 
-Files up to 25 MiB are accepted. Errors include table paths or offending reference IDs. Invalid loads retain the current graph; valid loads reset selections, controls, and graph layout. The sample includes all four edge types, parallel calls, a service self-loop, disconnected service, missing schema, custom side prefixes, nested object arrays, nested primitive arrays, and a field-flow cycle.
+Files up to 25 MiB are accepted. Errors include table paths or offending reference IDs. Invalid loads retain the current graph; valid loads reset selections, controls, and graph layout. The sample includes all four edge types, parallel calls, a service self-loop, disconnected service, empty schemas, custom side prefixes, nested object arrays, nested primitive arrays, and a field-flow cycle.
 
 Select an edge on the canvas or via the keyboard accessible edge selector. Inspect metadata and separate input/output trees. Select any field to trace its explicit mappings; **Active** and **Related** labels distinguish results without relying on color. The bottom panel shows all mappings until a field is selected, then only the traversed mappings. Click either endpoint to select its edge, open the correct side, expand ancestors, scroll to and focus the field. Clear selection restores the graph appearance.
 
@@ -51,6 +51,10 @@ The **Layout** selector rearranges all services and fits the graph, preserving t
 Hierarchical layouts support cycles by drawing feedback edges against the main direction; edge directions and connections are unchanged. Parallel edges, self-loops and disconnected services remain present. **Apply again** restores the chosen layout after manual dragging (force-directed can produce a different arrangement). **Fit view** changes only the viewport. The chosen layout stays selected when loading another file; ordinary selection, tracing and panel resizing never rerun it. Layouts run locally without animation or additional network requests.
 
 **Full screen**, at the far right of the graph controls, expands just the graph panel, including its layout and viewport controls. Use **Exit full screen** or the browser's Escape shortcut to return to the three-panel view. The canvas resizes automatically, preserving node positions, selection and highlighting; **Fit view** can fit the graph to the larger space. The button is disabled if the browser or embedding page does not support full screen, and rejected requests show an inline error.
+
+**Trace timeline** reconstructs a waterfall for the selected trace ID. The viewer starts at the entry nodes at zero, follows the call edges and adds each recorded delay to its caller’s start. An untimed entry edge that leads to recorded calls appears as an **Untimed** marker. Select a call bar or entry marker to select its graph edge, then click outside the overlay to see Edge details. Try **Load sample** to explore both views. Untimed links contribute zero to the plotted offset, and disconnected timed paths start at their first observed caller. Striped bars identify both kinds of estimated placement. Since per-edge observations lack parent invocation IDs, outgoing observations are attached to the first reached visit of each caller.
+
+Each edge gets one row. The envelope runs from the earliest reconstructed start to the latest reconstructed start plus the longest duration. The upper whisker shows the start range. The lower whisker runs from the earliest start plus the shortest duration to the latest start plus the longest duration. These bounds can combine measurements from different observations. Edge details shows every individual observation.
 
 ## Node type styles
 
@@ -96,6 +100,7 @@ Inspected `core/.../data/model/Graph.java`, its edge and flow classes, `SimpleDa
 - Edges use `id`, `kind`, `from`, `to`, optional nullable `schema`/`query`, and `dataFlows` ownership references. Kinds are `dependency`, `synchronous-call`, `asynchronous-call`, `database-query`.
 - Simple schemas list entry IDs; input-output schemas reference input/output schema IDs and custom prefixes. Entries include exact identity, name, qualified name, recursively typed arrays, mandatory flag, parent/nested schema references, and constraint metadata.
 - Flows explicitly reference source/target edge IDs and mappings of exact entry IDs. Flow direction comes from the flow record, independently of the edge that owns it. Parent back-references are not field children.
+- Optional `timingsByTraceId` on call edges groups observations by trace ID. Each observation contains `delayFromCallerStartNanos` and `durationNanos`.
 
 Known gaps and deliberate assumptions:
 

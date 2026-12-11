@@ -22,9 +22,82 @@ header{margin-bottom:12px}.header-center{display:flex;flex-direction:column;gap:
 .timing-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .timing-summary dt { color: #647791; }
 .timing-summary dd { margin: 3px 0 0; font-weight: 650; overflow-wrap: anywhere; }
-.edge-timing details > summary { cursor: pointer; font-weight: 650; }
-.edge-timing table { margin-top: 8px; }
-.edge-timing :is(th, td) { padding: 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.edge-timing th { position: static; width: auto; }
-.edge-timing th:first-child { width: 36%; }
-.edge-timing td { color: inherit; font-variant-numeric: tabular-nums; }
+
+.trace-dialog {
+  width: min(1460px, calc(100vw - 32px));
+  max-height: 90dvh;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #cbd5e3;
+  border-radius: 12px;
+  color: #22334c;
+  box-shadow: 0 20px 80px #10254040;
+}
+.trace-dialog::backdrop { background: #10254070; }
+.trace-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.trace-selector { display: grid; gap: 5px; margin: 16px 0; min-width: 0; color: #405470; font-size: 12px; font-weight: 650; }
+.trace-selector select { width: 100%; padding: 8px; }
+.trace-axis-caption { color: #506784; font-size: 12px; }
+.trace-chart { overflow: auto; max-height: 62dvh; border: 1px solid #cbd5e3; border-radius: 8px; }
+.trace-chart-content { min-width: 670px; }
+.trace-axis, .trace-chart .trace-row {
+  display: grid;
+  grid-template-columns: minmax(152px, 22%) minmax(0, 1fr);
+  padding: 0 14px;
+  align-content: stretch;
+  align-items: stretch;
+}
+.trace-axis { position: sticky; top: 0; z-index: 1; background: #edf2f8; color: #405470; font-size: 12px; font-weight: 650; }
+.trace-axis-heading, .trace-call-label { align-self: center; padding-inline-end: 10px; }
+.trace-axis-heading { white-space: nowrap; }
+.trace-ticks, .trace-track {
+  position: relative;
+  background-image: repeating-linear-gradient(to right, #d7dfe9 0 1px, transparent 1px 25%);
+  box-shadow: inset -1px 0 #d7dfe9;
+}
+.trace-ticks { height: 34px; font-variant-numeric: tabular-nums; }
+.trace-ticks > span { position: absolute; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
+.trace-ticks > span:first-child { transform: translate(4px, -50%); }
+.trace-ticks > span:last-child:not(:first-child) { transform: translate(calc(-100% - 4px), -50%); }
+.trace-row { width: 100%; min-height: 32px; border: 0; border-radius: 0; text-align: left; }
+.trace-row:nth-child(even) { background: #f7fafc; }
+button.trace-row:hover, .trace-row[data-selected="true"] { background: #ecf5f8; }
+.trace-row:focus-visible { outline-offset: -3px; }
+.trace-call-label { min-width: 0; font-size: 12px; font-weight: 650; }
+.trace-call-label > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trace-call-label code { margin-top: 2px; color: #506784; font-size: 11px; font-weight: 500; }
+.trace-track { min-width: 0; }
+.trace-zero { position: absolute; inset-block: 0; border-left: 1px dashed #647791; }
+.trace-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 15px; min-width: 2px; border-radius: 3px; background: #087c88; }
+.trace-untimed-marker { position: absolute; top: 50%; width: 7px; height: 7px; border: 1.5px solid #506784; background: white; transform: translate(-50%, -50%) rotate(45deg); }
+button.trace-row:hover .trace-bar, .trace-row[data-selected="true"] .trace-bar { background-color: #3346bd; }
+.trace-chart .trace-bar[data-estimated="true"] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, #ffffff35 4px 7px);
+}
+.trace-annotation { position: absolute; top: 50%; white-space: nowrap; color: #334965; font-size: 11px; font-variant-numeric: tabular-nums; }
+.trace-annotation[data-align="after"] { transform: translate(6px, -50%); }
+.trace-annotation[data-align="before"], .trace-annotation[data-align="inside"] { transform: translate(calc(-100% - 6px), -50%); }
+.trace-annotation[data-align="inside"] { color: white; font-weight: 600; }
+.trace-track[data-envelope] { min-height: 46px; }
+.trace-bar.trace-envelope { border: 1px solid #087c88; background-color: #b6dce1; }
+button.trace-row:hover .trace-bar.trace-envelope, .trace-row[data-selected="true"] .trace-bar.trace-envelope { border-color: #3346bd; background-color: #cbd5ff; }
+.trace-start-whisker, .trace-end-whisker {
+  position: absolute;
+  min-width: 1px;
+  height: 7px;
+  border-inline: 1px solid #405470;
+  background: linear-gradient(#405470, #405470) center / 100% 1px no-repeat;
+}
+.trace-start-whisker { top: 5px; }
+.trace-end-whisker { bottom: 5px; }
+.trace-chart-compact { max-height: 36dvh; }
+.trace-chart-compact .trace-chart-content { min-width: 240px; }
+.trace-chart-compact :is(.trace-axis, .trace-row) {
+  grid-template-columns: minmax(74px, 30%) minmax(0, 1fr) 64px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.trace-chart-compact :is(.trace-ticks, .trace-track) {
+  background-image: linear-gradient(to right, #d7dfe9 1px, transparent 1px);
+}
+.trace-chart-compact .trace-call-label { padding-inline-end: 4px; font-size: 11px; }
+.trace-compact-duration { align-self: center; padding-inline-start: 5px; text-align: right; font-variant-numeric: tabular-nums; }

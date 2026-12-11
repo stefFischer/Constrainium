@@ -1,19 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Edge } from '../model';
-
-const timeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
-
-function formatTime(nanos: number) {
-  const magnitude = Math.abs(nanos);
-  if (magnitude >= 1e9) return `${timeNumber.format(nanos / 1e9)} s`;
-  if (magnitude >= 1e6) return `${timeNumber.format(nanos / 1e6)} ms`;
-  if (magnitude >= 1e3) return `${timeNumber.format(nanos / 1e3)} µs`;
-  return `${timeNumber.format(nanos)} ns`;
-}
+import { formatTime } from '../formatTime';
+import { TimelinePlot } from './TimelinePlot';
 
 export function EdgeTiming({ timingsByTraceId }: Pick<Edge, 'timingsByTraceId'>) {
   const [traceIndex, setTraceIndex] = useState(0);
-  const [expanded, setExpanded] = useState(false);
   const groups = useMemo(() => [...timingsByTraceId].filter(([, timings]) => timings.length > 0), [timingsByTraceId]);
   const selectedGroups = useMemo(() => traceIndex === 0 ? groups : groups.slice(traceIndex - 1, traceIndex), [groups, traceIndex]);
   const durations = useMemo(() => selectedGroups
@@ -40,26 +31,14 @@ export function EdgeTiming({ timingsByTraceId }: Pick<Edge, 'timingsByTraceId'>)
         <div><dt>Median duration</dt><dd>{formatTime(median)}</dd></div>
         <div><dt>Max duration</dt><dd>{formatTime(durations[count - 1])}</dd></div>
       </dl>
-      <details onToggle={event => setExpanded(event.currentTarget.open)}>
-        <summary>Observations ({count})</summary>
-        {expanded && <table>
-          <caption className="visually-hidden">Timing observations</caption>
-          <thead>
-            <tr>
-              <th scope="col">Trace ID</th>
-              <th scope="col">Start offset from caller start</th>
-              <th scope="col">Duration</th>
-            </tr>
-          </thead>
-          {selectedGroups.map(([id, timings]) => <tbody key={id}>
-            {timings.map((timing, index) => <tr key={index}>
-              <td>{id || '(Empty trace ID)'}</td>
-              <td title={`${timing.delayFromCallerStartNanos} ns`}>{formatTime(timing.delayFromCallerStartNanos)}</td>
-              <td title={`${timing.durationNanos} ns`}>{formatTime(timing.durationNanos)}</td>
-            </tr>)}
-          </tbody>)}
-        </table>}
-      </details>
+      <p className="trace-axis-caption">Start offsets are relative to each caller’s start.</p>
+      <TimelinePlot compact label="Caller-relative timing observations" rowHeading="Observation"
+        rows={selectedGroups.flatMap(([id, timings]) => timings.map((timing, index) => ({
+          id: JSON.stringify([id, index]),
+          label: `#${index + 1} · ${id || '(Empty trace ID)'}`,
+          startNanos: timing.delayFromCallerStartNanos,
+          durationNanos: timing.durationNanos,
+        })))}/>
     </>}
   </section>;
 }

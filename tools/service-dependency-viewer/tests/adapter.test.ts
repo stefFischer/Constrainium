@@ -5,18 +5,24 @@ import { fieldIdentity } from '../src/model';
 
 const load = (value: unknown = sample) => parseExport(JSON.stringify(value));
 describe('export validation and adapter', () => {
-  it('loads a real exporter snapshot with parallel edges, loops, disconnected services and missing schemas', () => {
+  it('loads a real exporter snapshot with parallel edges, loops, disconnected services and empty schemas', () => {
     const model = load();
     expect(model.services).toHaveLength(6);
+    expect(model.entryNodes).toEqual(['gateway']);
     expect(new Set(model.edges.map(e => e.type)).size).toBe(4);
     expect(model.edges.filter(e => e.source === 'gateway' && e.target === 'orders')).toHaveLength(2);
     expect(model.edges.some(e => e.source === e.target)).toBe(true);
-    expect(model.edges.some(e => e.schemas.some(s => s.missing))).toBe(true);
+    expect(model.edges.some(e => e.schemas.some(s => s.roots.length === 0))).toBe(true);
     expect(model.connections).toHaveLength(5);
     const sku = [...model.fields.values()].find(f => f.name === 'sku' && f.ancestors.length)!;
     expect(sku.path).toEqual(['products[]', 'sku']);
     expect(sku.side).toBe('input');
     expect([...model.fields.values()].find(f => f.name === 'matrix')?.type).toBe('integer[][]');
+  });
+  it('accepts a legacy call export with a missing schema', () => {
+    const parallel = sample.edges.filter(edge => edge.from === 'gateway' && edge.to === 'orders')[1];
+    const edges = sample.edges.map(edge => edge === parallel ? { ...edge, schema: null } : edge);
+    expect(load({ ...sample, edges }).edges.find(edge => edge.id === parallel.id)?.schemas.every(side => side.missing)).toBe(true);
   });
   it.each([
     ['version', (d: typeof sample) => { d.version = 2; }, /version/],
@@ -34,7 +40,8 @@ describe('export validation and adapter', () => {
     expect(() => load({})).toThrow('format');
   });
   it('supports an empty graph', () => {
-    expect(load({ format: sample.format, version: 1, entryNodes: [], nodes: [], edges: [], schemas: [], schemaEntries: [], dataFlows: [], objects: [] }).fields.size).toBe(0);
+    const model = load({ format: sample.format, version: 1, entryNodes: [], nodes: [], edges: [], schemas: [], schemaEntries: [], dataFlows: [], objects: [] });
+    expect(model.fields.size).toBe(0);
   });
   it('preserves signed offsets and multiple observations per trace, with empty timing for older edges', () => {
     const observations = [
@@ -44,7 +51,7 @@ describe('export validation and adapter', () => {
     const firstCall = sample.edges.find(edge => edge.kind === 'synchronous-call')!;
     const edges = sample.edges.map(edge => edge === firstCall
       ? { ...edge, timingsByTraceId: { 'trace-a': observations, ['__proto__']: observations.slice(1) } }
-      : edge);
+      : { ...edge, timingsByTraceId: undefined });
     const model = load({ ...sample, edges });
     expect(model.edges.find(edge => edge.id === firstCall.id)?.timingsByTraceId).toEqual(new Map([
       ['trace-a', observations],

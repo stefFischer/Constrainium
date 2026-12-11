@@ -6,7 +6,7 @@ import { EdgeDetails } from '../src/components/EdgeDetails';
 import { parseExport } from '../src/data/adapter';
 import { initialSelection } from '../src/state';
 
-it('filters the selected edge’s summary and observations by trace and handles older edges', async () => {
+it('shows the timeline immediately, filters by trace, and handles edges without timings', () => {
   const timedEdge = sample.edges.find(edge => edge.kind === 'synchronous-call')!;
   const untimedEdge = sample.edges.find(edge => edge.id !== timedEdge.id)!;
   const timingsByTraceId = {
@@ -16,7 +16,7 @@ it('filters the selected edge’s summary and observations by trace and handles 
     ],
     'trace-b': [{ delayFromCallerStartNanos: 42000000, durationNanos: 9000000 }],
   };
-  const edges = sample.edges.map(edge => edge === timedEdge ? { ...edge, timingsByTraceId } : edge);
+  const edges = sample.edges.map(edge => ({ ...edge, timingsByTraceId: edge === timedEdge ? timingsByTraceId : undefined }));
   const model = parseExport(JSON.stringify({ ...sample, edges }));
   const container = document.createElement('div');
   document.body.append(container);
@@ -31,16 +31,12 @@ it('filters the selected edge’s summary and observations by trace and handles 
   try {
     let panel = showEdge(timedEdge.id);
     const summaryValues = () => [...panel.querySelectorAll('dd')].map(dd => dd.textContent);
+    const timeline = () => panel.querySelector('[aria-label="Caller-relative timing observations"]');
     expect(summaryValues()).toEqual(['3', '2', '5 ms', '9 ms']);
+    expect(panel.querySelector('details')).toBeNull();
+    expect(timeline()?.querySelectorAll('.trace-bar')).toHaveLength(3);
+    expect(timeline()?.querySelector('.trace-row')?.getAttribute('aria-label')).toContain('start -12 ms, duration 1 ms');
     expect(panel.querySelector('table')).toBeNull();
-
-    await act(async () => {
-      panel.querySelector('summary')!.click();
-      await vi.waitFor(() => expect(panel.querySelector('details')?.open).toBe(true));
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    expect(panel.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(panel.querySelector('tbody')?.textContent).toContain('-12 ms');
 
     const selector = panel.querySelector('select')!;
     act(() => {
@@ -48,13 +44,15 @@ it('filters the selected edge’s summary and observations by trace and handles 
       selector.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(summaryValues()).toEqual(['2', '1', '3 ms', '5 ms']);
-    expect(panel.querySelectorAll('tbody tr')).toHaveLength(2);
-    expect(panel.querySelector('tbody')?.textContent).not.toContain('trace-b');
+    expect(timeline()?.querySelectorAll('.trace-bar')).toHaveLength(2);
+    expect(timeline()?.textContent).not.toContain('trace-b');
 
-    expect(showEdge(untimedEdge.id).textContent).toContain('No timing recorded.');
+    panel = showEdge(untimedEdge.id);
+    expect(panel.textContent).toContain('No timing recorded.');
+    expect(timeline()).toBeNull();
     panel = showEdge(timedEdge.id);
     expect(summaryValues()).toEqual(['3', '2', '5 ms', '9 ms']);
-    expect(panel.querySelector('table')).toBeNull();
+    expect(timeline()?.querySelectorAll('.trace-bar')).toHaveLength(3);
   } finally {
     act(() => root.unmount());
     container.remove();
