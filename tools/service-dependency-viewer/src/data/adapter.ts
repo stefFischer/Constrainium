@@ -54,7 +54,7 @@ export function adapt(d: ExportDocument): Model {
       : (e.kind === 'synchronous-call' || e.kind === 'database-query')
         ? [{ side: 'input', label: 'Input', roots: [], missing: true }, { side: 'output', label: 'Output', roots: [], missing: true }]
         : [{ side: 'schema', label: 'Schema', roots: walk(e.schema ?? null, 'schema'), missing: !root }];
-    return { id: e.id, type: e.kind, source: e.from, target: e.to, query: e.query, schemas: sides };
+    return { id: e.id, type: e.kind, source: e.from, target: e.to, query: e.query, schemas: sides, timingsByTraceId: e.timingsByTraceId ?? new Map() };
   });
   const occurrences = new Map<string, string[]>();
   fields.forEach(f => { const key = JSON.stringify([f.edgeId, f.entryId]); occurrences.set(key, [...(occurrences.get(key) ?? []), f.id]); });

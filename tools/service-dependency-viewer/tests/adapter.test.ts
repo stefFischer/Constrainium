@@ -36,6 +36,26 @@ describe('export validation and adapter', () => {
   it('supports an empty graph', () => {
     expect(load({ format: sample.format, version: 1, entryNodes: [], nodes: [], edges: [], schemas: [], schemaEntries: [], dataFlows: [], objects: [] }).fields.size).toBe(0);
   });
+  it('preserves signed offsets and multiple observations per trace, with empty timing for older edges', () => {
+    const observations = [
+      { delayFromCallerStartNanos: -12000, durationNanos: 0 },
+      { delayFromCallerStartNanos: 35000, durationNanos: 10000 },
+    ];
+    const firstCall = sample.edges.find(edge => edge.kind === 'synchronous-call')!;
+    const edges = sample.edges.map(edge => edge === firstCall
+      ? { ...edge, timingsByTraceId: { 'trace-a': observations, ['__proto__']: observations.slice(1) } }
+      : edge);
+    const model = load({ ...sample, edges });
+    expect(model.edges.find(edge => edge.id === firstCall.id)?.timingsByTraceId).toEqual(new Map([
+      ['trace-a', observations],
+      ['__proto__', observations.slice(1)],
+    ]));
+    expect(model.edges.find(edge => edge.id !== firstCall.id)?.timingsByTraceId.size).toBe(0);
+  });
+  it('rejects malformed timing with an error at the timing field', () => {
+    const edges = [{ ...sample.edges[0], timingsByTraceId: { trace: [{ delayFromCallerStartNanos: 0, durationNanos: -1 }] } }, ...sample.edges.slice(1)];
+    expect(() => load({ ...sample, edges })).toThrow(/timingsByTraceId.*durationNanos/);
+  });
   it('never collides on punctuation, side, edge or entry-chain boundaries', () => {
     const ids = [fieldIdentity('a', 'input', ['b.c']), fieldIdentity('a', 'input', ['b', 'c']), fieldIdentity('a', 'output', ['b.c']), fieldIdentity('other', 'input', ['b.c'])];
     expect(new Set(ids).size).toBe(4);

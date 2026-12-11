@@ -5,7 +5,19 @@ export interface Field {
   ancestors: string[]; children: string[];
 }
 export interface SchemaSide { side: Side; label: string; roots: string[]; missing: boolean }
-export interface Edge { id: string; type: string; source: string; target: string; query?: string | null; schemas: SchemaSide[] }
+export interface CallTiming {
+  delayFromCallerStartNanos: number;
+  durationNanos: number;
+}
+export interface Edge {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  query?: string | null;
+  schemas: SchemaSide[];
+  timingsByTraceId: ReadonlyMap<string, readonly CallTiming[]>;
+}
 export interface Connection { id: string; from: string; to: string; traceId?: string | null; flowId: string }
 export interface Model {
   services: { id: string; name: string; type: string }[]; edges: Edge[];

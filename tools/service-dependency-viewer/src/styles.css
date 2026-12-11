@@ -8,3 +8,23 @@ header{margin-bottom:12px}.header-center{display:flex;flex-direction:column;gap:
 .style-dialog{width:min(620px,calc(100vw - 32px));max-height:90dvh;overflow:auto;border:1px solid #cbd5e3;border-radius:12px;padding:22px;color:#22334c;box-shadow:0 20px 80px #10254040}.style-dialog::backdrop{background:#10254070}.style-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:20px}.style-file-actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.style-file-actions .upload{font-size:12px}.style-target,.style-form-grid>label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}.style-target select,.style-form-grid input,.style-form-grid select{padding:8px;border:1px solid #cbd5e3;border-radius:5px;background:white;color:#233b59;min-width:0;width:100%}.style-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.style-color-input{display:flex;gap:6px}.style-color-input input[type=color]{width:40px;flex-shrink:0;padding:3px;height:35px}.apply-style{margin-top:18px;background:#4257d6;color:white}.reset-type{margin-top:10px}.style-error,.style-notice{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;padding:10px;background:#fff2ed;color:#913f28;border-radius:5px}.style-dialog .muted{margin:12px 0}@media(max-width:600px){.style-form-grid{grid-template-columns:1fr}}
 
 .apply-style:hover{background:#3346bd;color:white}
+
+.edge-timing {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d7dfeb;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.edge-timing h3 { margin: 0 0 8px; font-size: 14px; }
+.timing-trace { display: grid; gap: 5px; }
+.timing-trace select { width: 100%; min-width: 0; }
+.timing-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.timing-summary dt { color: #647791; }
+.timing-summary dd { margin: 3px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.edge-timing details > summary { cursor: pointer; font-weight: 650; }
+.edge-timing table { margin-top: 8px; }
+.edge-timing :is(th, td) { padding: 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.edge-timing th { position: static; width: auto; }
+.edge-timing th:first-child { width: 36%; }
+.edge-timing td { color: inherit; font-variant-numeric: tabular-nums; }
