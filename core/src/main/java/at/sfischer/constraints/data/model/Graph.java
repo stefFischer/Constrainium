@@ -19,6 +19,143 @@ public class Graph {
     private final Set<String> traceIds = new LinkedHashSet<>();
     private boolean finalized;
 
+    /** Combines finalized graphs while retaining each pattern's data flows and timing samples. */
+    public static Graph merge(Collection<Graph> graphs, TypePromotionPolicy policy) {
+        Graph merged = new Graph();
+        Map<EdgeKey, List<Edge>> groups = new LinkedHashMap<>();
+        for (Graph graph : new LinkedHashSet<>(graphs)) {
+            if (!graph.isFinalized()) {
+                throw new IllegalArgumentException("Only finalized graphs can be merged.");
+            }
+            for (GraphNode node : graph.getNodes()) {
+                merged.getOrCreateNode(new GraphNode(node.getId(), node.getName(), node.getType()));
+            }
+            for (GraphNode entry : graph.getEntryNodes()) {
+                merged.addEntryNode(merged.getNode(entry.getId()));
+            }
+            merged.traceIds.addAll(graph.getTraceIds());
+            for (Edge edge : graph.edges()) {
+                graph.validateEdge(edge);
+                groups.computeIfAbsent(EdgeKey.of(edge), ignored -> new ArrayList<>()).add(edge);
+            }
+        }
+
+        Map<Edge, Edge> destinations = new IdentityHashMap<>();
+        List<DataFlow> flows = new ArrayList<>();
+        for (List<Edge> originals : groups.values()) {
+            Edge first = originals.getFirst();
+            Edge edge = first.merge(merged.getNode(first.getFrom().getId()),
+                    merged.getNode(first.getTo().getId()), originals, policy);
+            if (edge.getClass() != first.getClass()) {
+                throw new IllegalArgumentException("Edge merge did not preserve type " + first.getClass().getName());
+            }
+            for (Edge original : originals) {
+                destinations.put(original, edge);
+                if (original instanceof CallEdge call && edge instanceof CallEdge combined) {
+                    call.getTimingsByTraceId().forEach((traceId, timings) ->
+                            timings.forEach(timing -> combined.addTiming(traceId, timing)));
+                    flows.addAll(call.getDataFlows());
+                }
+            }
+        }
+
+        copyFlows(flows, destinations);
+        merged.finalizeGraph();
+        return merged;
+    }
+
+    private static void copyFlows(List<DataFlow> flows, Map<Edge, Edge> destinations) {
+        Map<EdgeTrace, Map<Integer, Integer>> rows = remapRows(flows, destinations);
+        Map<CallEdge, Map<String, DataSchemaEntry<SimpleDataSchema>>> fields = new IdentityHashMap<>();
+        for (DataFlow flow : flows) {
+            String traceId = flow.getTraceId();
+            CallEdge from = mergedCall(flow.getFrom(), destinations);
+            CallEdge to = mergedCall(flow.getTo(), destinations);
+            var sourceFields = fields.computeIfAbsent(from, CallEdge::fieldsByQualifiedName);
+            var targetFields = fields.computeIfAbsent(to, CallEdge::fieldsByQualifiedName);
+            DataFlow copy = new DataFlow(traceId, from, to,
+                    remappedRow(rows, flow.getFrom(), traceId, flow.getSourceRow()),
+                    remappedRow(rows, flow.getTo(), traceId, flow.getTargetRow()));
+            flow.getDataFlows().forEach((source, target) ->
+                    copy.addMapping(resolveField(sourceFields, source), resolveField(targetFields, target)));
+            from.addDataFlow(copy);
+        }
+    }
+
+    private static DataSchemaEntry<SimpleDataSchema> resolveField(
+            Map<String, DataSchemaEntry<SimpleDataSchema>> fields, DataSchemaEntry<SimpleDataSchema> original) {
+        var merged = fields.get(original.getQualifiedName());
+        if (merged == null) {
+            throw new IllegalArgumentException("Cannot resolve merged data-flow field: " + original.getQualifiedName());
+        }
+        return merged;
+    }
+
+    private static CallEdge mergedCall(CallEdge edge, Map<Edge, Edge> destinations) {
+        if (destinations.get(edge) instanceof CallEdge merged) {
+            return merged;
+        }
+        throw new IllegalArgumentException("Data flow references an edge outside the graphs being merged.");
+    }
+
+    private static Map<EdgeTrace, Map<Integer, Integer>> remapRows(List<DataFlow> flows, Map<Edge, Edge> destinations) {
+        Map<EdgeTrace, Set<Integer>> observed = new LinkedHashMap<>();
+        for (DataFlow flow : flows) {
+            observed.computeIfAbsent(new EdgeTrace(flow.getFrom(), flow.getTraceId()), ignored -> new LinkedHashSet<>())
+                    .add(flow.getSourceRow());
+            observed.computeIfAbsent(new EdgeTrace(flow.getTo(), flow.getTraceId()), ignored -> new LinkedHashSet<>())
+                    .add(flow.getTargetRow());
+        }
+
+        Map<EdgeTrace, List<EdgeTrace>> groups = new HashMap<>();
+        for (EdgeTrace original : observed.keySet()) {
+            EdgeTrace merged = new EdgeTrace(mergedCall(original.edge(), destinations), original.traceId());
+            groups.computeIfAbsent(merged, ignored -> new ArrayList<>()).add(original);
+        }
+
+        Map<EdgeTrace, Map<Integer, Integer>> remapped = new HashMap<>();
+        for (List<EdgeTrace> originals : groups.values()) {
+            if (originals.size() == 1) {
+                EdgeTrace original = originals.getFirst();
+                Set<Integer> originalRows = observed.get(original);
+                if (originalRows.contains(null)) {
+                    int row = 0;
+                    while (originalRows.contains(row)) {
+                        row++;
+                    }
+                    Map<Integer, Integer> legacy = new HashMap<>();
+                    legacy.put(null, row);
+                    remapped.put(original, legacy);
+                }
+                continue;
+            }
+
+            int row = 0;
+            for (EdgeTrace original : originals) {
+                Map<Integer, Integer> assigned = new HashMap<>();
+                for (Integer oldRow : observed.get(original)) {
+                    assigned.put(oldRow, row++);
+                }
+                remapped.put(original, assigned);
+            }
+        }
+        return remapped;
+    }
+
+    private static Integer remappedRow(Map<EdgeTrace, Map<Integer, Integer>> rows,
+                                       CallEdge edge, String traceId, Integer row) {
+        Map<Integer, Integer> remapped = rows.get(new EdgeTrace(edge, traceId));
+        return remapped == null ? row : remapped.getOrDefault(row, row);
+    }
+
+    private record EdgeTrace(CallEdge edge, String traceId) {}
+
+    private record EdgeKey(String from, String to, Class<? extends Edge> kind, Object operation) {
+        static EdgeKey of(Edge edge) {
+            return new EdgeKey(edge.getFrom().getId(), edge.getTo().getId(), edge.getClass(), edge.mergeIdentity());
+        }
+    }
+
     public GraphNode getOrCreateNode(GraphNode candidate) {
         checkMutable();
         GraphNode node = nodes.computeIfAbsent(
