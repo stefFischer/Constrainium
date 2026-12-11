@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,7 +41,8 @@ public class JaegerParserTest {
         List<Span> spans = listener.getAll();
         assertEquals(1, spans.size());
 
-        Span expectedSpan = new Span("root", "1", "1", null, null,null, 123456789, 123456789 + 1000);
+        Span expectedSpan = new Span("root", "1", "1", null, null, null,
+                123456789, 123456789 + 1000, TimeUnit.MICROSECONDS);
         assertThat(spans.getFirst())
                 .usingRecursiveComparison()
                 .isEqualTo(expectedSpan);
@@ -103,9 +105,9 @@ public class JaegerParserTest {
 
         assertEquals(3, spans.size());
 
-        Span root = new Span("root", "1", "1", null, null, null, 1000, 4000);
-        Span child1 = new Span("child-1", "2", "1", "1", null, null, 1500, 2000);
-        Span child2 = new Span("child-2", "3", "1", "1", null, null, 2000, 2700);
+        Span root = new Span("root", "1", "1", null, null, null, 1000, 4000, TimeUnit.MICROSECONDS);
+        Span child1 = new Span("child-1", "2", "1", "1", null, null, 1500, 2000, TimeUnit.MICROSECONDS);
+        Span child2 = new Span("child-2", "3", "1", "1", null, null, 2000, 2700, TimeUnit.MICROSECONDS);
 
         assertThat(spans)
                 .usingRecursiveFieldByFieldElementComparator()

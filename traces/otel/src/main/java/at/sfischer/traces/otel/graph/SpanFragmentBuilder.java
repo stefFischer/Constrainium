@@ -35,4 +35,11 @@ public interface SpanFragmentBuilder {
             GraphFragment child,  ClusteredAbstractSpan childSpan,
             Graph graph
     );
+
+    /** Selects edges that represent the observed call measured by the child span. */
+    default List<CallEdge> timedEdges(GraphFragment parent, ClusteredAbstractSpan parentSpan,
+                                      GraphFragment child, ClusteredAbstractSpan childSpan,
+                                      List<CallEdge> connectingEdges) {
+        return connectingEdges.stream().filter(edge -> !child.internalEdges().contains(edge)).toList();
+    }
 }

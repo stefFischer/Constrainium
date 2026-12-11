@@ -89,6 +89,10 @@ public final class GraphJsonExporter {
                 if (edge instanceof CallEdge call) {
                     record.put("schema", schema(call.getSchema()));
                     record.put("dataFlows", call.getDataFlows().stream().map(this::flow).toList());
+                    Map<String, List<CallTiming>> timings = call.getTimingsByTraceId();
+                    if (!timings.isEmpty()) {
+                        record.put("timingsByTraceId", timings);
+                    }
                 }
                 if (edge instanceof DatabaseQueryEdge query) record.put("query", query.getQuery());
                 edgeRows.add(record);

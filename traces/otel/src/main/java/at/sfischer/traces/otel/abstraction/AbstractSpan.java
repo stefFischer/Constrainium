@@ -1,6 +1,7 @@
 package at.sfischer.traces.otel.abstraction;
 
 import at.sfischer.traces.otel.Attribute;
+import at.sfischer.traces.otel.SpanTiming;
 import at.sfischer.traces.otel.TraceNode;
 import at.sfischer.traces.otel.dataextraction.SpanData;
 
@@ -9,6 +10,7 @@ public class AbstractSpan extends TraceNode<AbstractSpan> {
     private boolean syntheticRoot;
 
     private SpanData spanData;
+    private SpanTiming timing;
 
     public AbstractSpan(String name, String kind) {
         super(name, kind);
@@ -20,6 +22,15 @@ public class AbstractSpan extends TraceNode<AbstractSpan> {
 
     public void setSpanData(SpanData spanData) {
         this.spanData = spanData;
+    }
+
+    /** Timing of the retained source span, if present. */
+    public SpanTiming getTiming() {
+        return timing;
+    }
+
+    void setTiming(SpanTiming timing) {
+        this.timing = timing;
     }
 
     public boolean isSyntheticRoot() {

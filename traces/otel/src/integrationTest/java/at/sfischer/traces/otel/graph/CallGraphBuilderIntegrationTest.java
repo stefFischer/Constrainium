@@ -307,11 +307,14 @@ public class CallGraphBuilderIntegrationTest {
             clusteredAbstractSpans.add(clusteredSpan);
         }
 
+        boolean foundDatabaseTiming = false;
         for (ClusteredAbstractSpan clusteredSpan : clusteredAbstractSpans) {
             Graph g = CALL_GRAPH_BUILDER.build(clusteredSpan);
 
             assertThat(g.getNodes()).isNotEmpty();
             assertThat(g.getEntryNodes()).isNotEmpty();
+            assertThat(g.getTraceIds()).hasSize(1);
+            String traceId = g.getTraceIds().iterator().next();
 
             // Every entry node should be an endpoint node (from a SERVER span)
             g.getEntryNodes().forEach(entry ->
@@ -331,13 +334,24 @@ public class CallGraphBuilderIntegrationTest {
                         assertThat(e.getTo()).isNotNull();
                     });
 
-            // Every DatabaseQueryEdge should have a non-blank query string
-            g.getNodes().stream()
+            List<DatabaseQueryEdge> databaseEdges = g.getNodes().stream()
                     .flatMap(n -> n.getOutgoing().stream())
-                    .filter(e -> e instanceof DatabaseQueryEdge)
-                    .map(e -> (DatabaseQueryEdge) e)
-                    .forEach(e -> assertThat(e.getQuery()).isNotBlank());
+                    .filter(DatabaseQueryEdge.class::isInstance)
+                    .map(DatabaseQueryEdge.class::cast)
+                    .toList();
+            for (DatabaseQueryEdge edge : databaseEdges) {
+                assertThat(edge.getQuery()).isNotBlank();
+                Map<String, List<CallTiming>> timings = edge.getTimingsByTraceId();
+                if (!timings.isEmpty()) {
+                    assertThat(timings).containsOnlyKeys(traceId);
+                    assertThat(timings.get(traceId)).isNotEmpty()
+                            .allSatisfy(timing -> assertThat(timing.durationNanos()).isNotNegative());
+                    foundDatabaseTiming = true;
+                }
+            }
         }
+
+        assertThat(foundDatabaseTiming).as("database timing reaches the finalized graph").isTrue();
     }
 
     private Set<GraphNode> collectReachable(Set<GraphNode> entryNodes) {

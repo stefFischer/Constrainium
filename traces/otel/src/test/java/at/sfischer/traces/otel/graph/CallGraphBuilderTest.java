@@ -2,7 +2,10 @@ package at.sfischer.traces.otel.graph;
 
 import at.sfischer.constraints.data.*;
 import at.sfischer.constraints.data.model.*;
+import at.sfischer.traces.otel.Span;
 import at.sfischer.traces.otel.abstraction.AbstractSpan;
+import at.sfischer.traces.otel.abstraction.SpanAbstractor;
+import at.sfischer.traces.otel.abstraction.TraceAbstractor;
 import at.sfischer.traces.otel.clustering.ClusteredAbstractSpan;
 import at.sfischer.traces.otel.dataextraction.SpanData;
 import at.sfischer.traces.otel.matching.AttributeMatch;
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -147,6 +151,52 @@ public class CallGraphBuilderTest {
     // -------------------------------------------------------------------------
     // Structural graph tests
     // -------------------------------------------------------------------------
+
+    @Test
+    void storesCallerRelativeTimingsUnderOneTraceIdForTheCluster() {
+        ClusteredAbstractSpan cluster = new ClusteredAbstractSpan(timedTrace(1_000, 15, TimeUnit.MICROSECONDS));
+        cluster.addSpan(timedTrace(2_000, 80, null));
+        cluster.addSpan(timedTrace(3_000, 35, TimeUnit.MICROSECONDS));
+
+        Graph graph = new CallGraphBuilder(new SpanFragmentBuilder() {
+            @Override
+            public GraphFragment buildFragment(ClusteredAbstractSpan span, Graph graph) {
+                return new GraphFragment(graph.getOrCreateNode(new GraphNode(span.getName(), span.getName())));
+            }
+
+            @Override
+            public List<CallEdge> connectFragments(GraphFragment parent, ClusteredAbstractSpan parentSpan,
+                                                   GraphFragment child, ClusteredAbstractSpan childSpan, Graph graph) {
+                return List.of(new SynchronousCallEdge(parent.exitNode(), child.entryNode()));
+            }
+        }).build(cluster);
+
+        assertThat(graph.getTraceIds()).hasSize(1);
+        String traceId = graph.getTraceIds().iterator().next();
+        CallEdge call = (CallEdge) graph.getNode("caller").getOutgoing().getFirst();
+        assertThat(call.getTimingsByTraceId())
+                .containsOnlyKeys(traceId)
+                .containsEntry(traceId, List.of(new CallTiming(15_000, 10_000), new CallTiming(35_000, 10_000)));
+    }
+
+    private AbstractSpan timedTrace(long rootStart, long callDelay, TimeUnit callerUnit) {
+        long callerStart = rootStart + 20;
+        long callStart = callerStart + callDelay;
+        Span root = new Span("root", "root", "trace", null, SERVER, null,
+                rootStart, rootStart + 200, TimeUnit.MICROSECONDS);
+        Span caller = new Span("caller", "caller", "trace", "root", SERVER, null,
+                callerStart, rootStart + 150, callerUnit);
+        caller.addChild(new Span("target", "target", "trace", "caller", SERVER, null,
+                callStart, callStart + 10, TimeUnit.MICROSECONDS));
+        root.addChild(caller);
+
+        return new TraceAbstractor(new SpanAbstractor(new KindMatch<>(SERVER)) {
+            @Override
+            public AbstractSpan abstractSpan(Span span) {
+                return new AbstractSpan(span.getName(), span.getKind());
+            }
+        }).abstractTrace(root);
+    }
 
     @Test
     void graphContainsExpectedNodes() {

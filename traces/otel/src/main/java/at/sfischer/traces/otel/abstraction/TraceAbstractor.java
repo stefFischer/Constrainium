@@ -45,8 +45,10 @@ public class TraceAbstractor implements TraceProcessor<Span, AbstractSpan> {
             }
 
             AbstractSpan current = spanAbstractor.abstractSpan(span);
-            if (current != null)
+            if (current != null) {
+                current.setTiming(span.getTiming());
                 return current;
+            }
         }
 
         return null;

@@ -13,6 +13,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class OtelResourceSpansParser implements TraceParser {
 
@@ -192,7 +193,7 @@ public class OtelResourceSpansParser implements TraceParser {
             }
         }
 
-        Span span = new Span(name, spanId, traceId, parentSpanId, kind, tracer, start, end);
+        Span span = new Span(name, spanId, traceId, parentSpanId, kind, tracer, start, end, TimeUnit.NANOSECONDS);
         span.putAttributes(attributes);
         return span;
     }

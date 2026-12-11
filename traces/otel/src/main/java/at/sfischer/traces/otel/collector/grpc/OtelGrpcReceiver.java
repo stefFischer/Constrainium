@@ -14,6 +14,7 @@ import io.opentelemetry.proto.common.v1.KeyValue;
 import io.opentelemetry.proto.trace.v1.ResourceSpans;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class OtelGrpcReceiver extends TraceServiceGrpc.TraceServiceImplBase {
 
@@ -64,7 +65,8 @@ public class OtelGrpcReceiver extends TraceServiceGrpc.TraceServiceImplBase {
                                             span.getKind().name(),
                                             tracer,
                                             start,
-                                            end
+                                            end,
+                                            TimeUnit.NANOSECONDS
                                     );
                                     s.putAttributes(attributes);
                                     return s;
