@@ -19,6 +19,7 @@ public class MetamorphicRelationSetParser implements ConstraintConstructParser<M
         return Map.of(
                 "MRS", MetamorphicTokenType.METAMORPHIC_SET,
                 "transformations", MetamorphicTokenType.TRANSFORMATIONS,
+                "properties", MetamorphicTokenType.PROPERTIES,
                 "validations", MetamorphicTokenType.VALIDATIONS
         );
     }
@@ -33,11 +34,17 @@ public class MetamorphicRelationSetParser implements ConstraintConstructParser<M
 
         context.consume(MetamorphicTokenType.TRANSFORMATIONS, "Expected 'transformations'");
         context.consume(TokenType.COLON, "Expected ':'");
-        List<NamedExpression> transformations = parseExpressionSet(context);
+        List<NamedExpression> transformations = parseExpressionSet(context, true);
+
+        List<NamedExpression> properties = List.of();
+        if (context.match(MetamorphicTokenType.PROPERTIES)) {
+            context.consume(TokenType.COLON, "Expected ':'");
+            properties = parseExpressionSet(context, false);
+        }
 
         context.consume(MetamorphicTokenType.VALIDATIONS, "Expected 'validations'");
         context.consume(TokenType.COLON, "Expected ':'");
-        List<NamedExpression> validations = parseExpressionSet(context);
+        List<NamedExpression> validations = parseExpressionSet(context, true);
 
         ConstraintPolicy policy;
         if (context.match(TokenType.POLICY)) {
@@ -54,10 +61,11 @@ public class MetamorphicRelationSetParser implements ConstraintConstructParser<M
             policy = defaultPolicy;
         }
 
-        return new MetamorphicRelationSetTemplate(name, transformations, validations, policy);
+        return new MetamorphicRelationSetTemplate(name, transformations, properties, validations, policy);
     }
 
-    private List<NamedExpression> parseExpressionSet(ExtensionParserContext context) throws IOException, ParseException {
+    private List<NamedExpression> parseExpressionSet(ExtensionParserContext context, boolean requireExpression)
+            throws IOException, ParseException {
         context.consume(TokenType.LEFT_BRACE,"Expected '{'");
         List<NamedExpression> expressions = new ArrayList<>();
         Set<String> identifiers = new HashSet<>();
@@ -78,7 +86,7 @@ public class MetamorphicRelationSetParser implements ConstraintConstructParser<M
 
         context.consume(TokenType.RIGHT_BRACE,"Expected '}'");
 
-        if (expressions.isEmpty()) {
+        if (requireExpression && expressions.isEmpty()) {
             throw new ParseException("Expected at least one expression", context.current());
         }
 
