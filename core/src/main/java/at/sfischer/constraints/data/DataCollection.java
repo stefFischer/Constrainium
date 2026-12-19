@@ -34,10 +34,15 @@ public abstract class DataCollection<T> {
     public abstract void visitDataObjects(DataObjectVisitor<T> visitor);
 
     public void addAll(DataCollection<T> collection){
-        collection.visitDataEntries(new HashSet<>(), (values, dataEntry) -> addDataEntry(dataEntry));
+        collection.visitDataEntries(new HashSet<>(), (values, dataEntry) -> addExistingDataEntry(dataEntry));
     }
 
     public abstract void addDataEntry(T dataEntry);
+
+    /** Adds an entry in the form returned when visiting another collection. */
+    public void addExistingDataEntry(T dataEntry) {
+        addDataEntry(dataEntry);
+    }
 
     public abstract void removeDataEntry(T dataEntry);
 

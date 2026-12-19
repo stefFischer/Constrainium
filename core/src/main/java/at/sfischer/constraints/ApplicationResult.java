@@ -75,17 +75,17 @@ public class ApplicationResult {
 
     public static <T> void updateConstraintResults(ApplicationResult result, T dataEntry, ConstraintResults<T> results){
         if (result.isInvalid()) {
-            results.invalidConstraintData().addDataEntry(dataEntry);
+            results.invalidConstraintData().addExistingDataEntry(dataEntry);
         } else if (result.isValid()) {
-            results.validConstraintData().addDataEntry(dataEntry);
+            results.validConstraintData().addExistingDataEntry(dataEntry);
 
             // Move data from missingEvidenceConstraintData into validConstraintData, because this result suggests we have enough evidence now.
             results.validConstraintData().addAll(results.missingEvidenceConstraintData());
             results.missingEvidenceConstraintData().clear();
         } else if (result.isInapplicable()) { // TODO Maybe we should make it configurable to decide the behavior here? If valid or inapplicable should be preferred if we have multiple value combinations and in some not all values are set.
-            results.inapplicableConstraintData().addDataEntry(dataEntry);
+            results.inapplicableConstraintData().addExistingDataEntry(dataEntry);
         } else if (result.isMoreStatisticalEvidenceNeeded()) {
-            results.missingEvidenceConstraintData().addDataEntry(dataEntry);
+            results.missingEvidenceConstraintData().addExistingDataEntry(dataEntry);
 
             // TODO Maybe we should move all validConstraintData into missingEvidenceConstraintData here? In case we had enough evidence for one lower bound but then a lower data occurred and we don't have enough evidence for that lower bound yet.
         }
