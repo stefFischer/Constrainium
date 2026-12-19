@@ -3,12 +3,17 @@ package at.sfischer.constraints.parser;
 import at.sfischer.constraints.ConstraintTemplateFile;
 import at.sfischer.constraints.MetamorphicRelationSetTemplate;
 import at.sfischer.constraints.NamedExpression;
+import at.sfischer.constraints.model.BooleanLiteral;
+import at.sfischer.constraints.model.IntegerLiteral;
+import at.sfischer.constraints.model.Node;
+import at.sfischer.constraints.model.Variable;
 import at.sfischer.constraints.model.operators.numbers.LessThanOrEqualOperator;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -46,7 +51,63 @@ public class MetamorphicRelationSetParserTest {
 
         assertEquals("M1", relation.getName());
         assertEquals(3, relation.getTransformations().size());
+        assertEquals(List.of(new NamedExpression(null, new Variable("x"))), relation.getProperties());
         assertEquals(2, relation.getValidations().size());
+    }
+
+    @Test
+    void parsesPropertiesAndEvaluatesValidationUsingBothRuns() throws IOException, ParseException {
+        String source = """
+            MRS M1:
+                transformations: {input + 1}
+                properties: {
+                    @magnitude: abs(x)
+                    x * x
+                }
+                validations: {sourceOutput <= followUpOutput}
+            """;
+
+        MetamorphicRelationSetTemplate relation =
+                parse(source).getConstraints(MetamorphicRelationSetTemplate.class).getFirst();
+        List<NamedExpression> properties = relation.getProperties();
+        assertEquals(2, properties.size());
+        assertEquals("magnitude", properties.get(0).name());
+        assertNull(properties.get(1).name());
+        assertEquals(List.of(
+                relation.getTransformations().getFirst().expression(),
+                properties.get(0).expression(),
+                properties.get(1).expression(),
+                relation.getValidations().getFirst().expression()
+        ), relation.getTerms());
+
+        Node magnitude = properties.getFirst().expression();
+        Node sourceProperty = magnitude.setVariableNameValue("x", new IntegerLiteral(-2)).evaluate();
+        Node followUpProperty = magnitude.setVariableNameValue("x", new IntegerLiteral(3)).evaluate();
+        Node validation = relation.getValidations().getFirst().expression();
+        assertEquals(BooleanLiteral.TRUE, validation.setVariableNameValues(Map.of(
+                "sourceOutput", sourceProperty,
+                "followUpOutput", followUpProperty
+        )).evaluate());
+        assertEquals(BooleanLiteral.FALSE, validation.setVariableNameValues(Map.of(
+                "sourceOutput", followUpProperty,
+                "followUpOutput", sourceProperty
+        )).evaluate());
+    }
+
+    @Test
+    void emptyPropertiesPassThroughTheOutput() throws IOException, ParseException {
+        String source = """
+            MRS M1:
+                transformations: {input + 1}
+                properties: {}
+                validations: {sourceOutput <= followUpOutput}
+            """;
+
+        MetamorphicRelationSetTemplate relation =
+                parse(source).getConstraints(MetamorphicRelationSetTemplate.class).getFirst();
+        assertEquals(List.of(new NamedExpression(null, new Variable("x"))), relation.getProperties());
+        Node output = new IntegerLiteral(7);
+        assertSame(output, relation.getProperties().getFirst().expression().setVariableNameValue("x", output));
     }
 
     @Test

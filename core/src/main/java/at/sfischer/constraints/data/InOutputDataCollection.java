@@ -227,6 +227,11 @@ public class InOutputDataCollection extends DataCollection<Pair<DataObject, Data
         addDataEntry(dataEntry, InOutputDataSchema.INPUT_PREFIX, InOutputDataSchema.OUTPUT_PREFIX);
     }
 
+    @Override
+    public void addExistingDataEntry(Pair<DataObject, DataObject> dataEntry) {
+        dataCollection.add(dataEntry);
+    }
+
     public void addDataEntry(Pair<DataObject, DataObject> dataEntry, String inputPrefix, String outputPrefix) {
         DataObject in = new DataObject();
         DataObject out = new DataObject();
